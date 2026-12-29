@@ -1,0 +1,21 @@
+name: validation
+on: {push: {branches: [validation]}}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.8"}
+      - run: |
+          set +e; export PYTHONPATH=$PWD PYTHONHASHSEED=0; pip install -q "numpy==1.19.5" "pandas==1.1.5" "scikit-learn==0.23.2" "scipy==1.5.4" "matplotlib<3.4" 2>&1 | tail -3
+          V=.validation
+          t() { echo "== $1"; python $V/check.py 2>&1 | tail -16; python -m unittest tests.unit.test_reticulum tests.unit.test_util 2>&1 | grep -E '^(FAIL|ERROR|Ran|OK|FAILED|[A-Za-z]*Error)' ; }
+          t original
+          cp $V/new_tests.txt tests/unit/test_reticulum.py; t "original with new tests"
+          cp $V/fix_node.txt reticulum/node.py; t "posterior fix"
+          git checkout reticulum/node.py; cp $V/fix_model.txt reticulum/reticulum.py; t "label fix"
+          cp $V/fix_node.txt reticulum/node.py; t "both fixes"
